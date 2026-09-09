@@ -36,7 +36,6 @@ public:
 	void	C_Exec(IConsole* conHnd, args_c &args);
 	void	C_Exit(IConsole* conHnd, args_c &args);
 	void	C_Restart(IConsole* conHnd, args_c &args);
-	void	C_MemReport(IConsole* conHnd, args_c &args);
 
 	conVar_c* con_log;
 	bool	logOpen;
@@ -68,7 +67,6 @@ core_config_c::core_config_c(sys_IMain* sysHnd)
 	Cmd_Add("exit", 0, "", this, &core_config_c::C_Exit);
 	Cmd_Add("quit", 0, "", this, &core_config_c::C_Exit);
 	Cmd_Add("restart", 0, "", this, &core_config_c::C_Restart);
-	Cmd_Add("memreport", 0, "", this, &core_config_c::C_MemReport);
 
 	con_log = sys->con->Cvar_Add("con_log", CV_ARCHIVE, "0");
 	logOpen = false;
@@ -137,16 +135,6 @@ void core_config_c::C_Exit(IConsole* conHnd, args_c &args)
 void core_config_c::C_Restart(IConsole* conHnd, args_c &args)
 {
 	sys->Restart();
-}
-
-void core_config_c::C_MemReport(IConsole* conHnd, args_c &args)
-{
-#ifdef _MEMTRAK_H
-	_memTrak_memReport("memreport.log");
-	conHnd->Printf("Memory report saved to memreport.log\n");
-#else
-	conHnd->Printf("Memory report not available in Release builds.\n");
-#endif
 }
 
 // ============
