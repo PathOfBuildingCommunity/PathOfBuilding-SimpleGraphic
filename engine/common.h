@@ -22,9 +22,6 @@
 #include <errno.h>
 #include <stdbool.h>
 
-#ifdef _DEBUG
-#include "common/memtrak3.h"
-#endif
 
 #include <string>
 #include <string_view>
@@ -125,11 +122,7 @@ static const col4_t colorDarkGray={0.4f, 0.4f, 0.4f, 1.0f};
 template <class T>
 void _trealloc(T* &ptr, size_t count, const char* file, int line)
 {
-#ifdef _MEMTRAK_H
-	ptr = (T*)_memTrak_realloc(ptr, count * sizeof(T), file, line);
-#else
 	ptr = (T*)realloc(ptr, count * sizeof(T));
-#endif
 }
 #define trealloc(ptr, count) _trealloc(ptr, count, __FILE__, __LINE__)
 
