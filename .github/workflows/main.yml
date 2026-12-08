@@ -176,14 +176,24 @@ jobs:
           parameters: |
             version: "${{ github.event.release.tag_name || github.sha }}"
 
+      - name: Show signed dependency artifacts
+        shell: powershell
+        run: |
+          Write-Host "signed-artifacts contents:"
+          if (Test-Path signed-artifacts) {
+            Get-ChildItem -Path signed-artifacts -Recurse | Select-Object FullName
+          } else {
+            Write-Host "signed-artifacts folder not found"
+          }
+
       - name: Archive signed dependency DLLs
         id: upload-signed-depends
         uses: actions/upload-artifact@v7
         with:
           name: SimpleGraphic-${{ matrix.triplet }}-deps-signed.dll
           path: |
-            "signed-artifacts/*.dll"
-            !"signed-artifacts/SimpleGraphic.dll"
+            signed-artifacts/*.dll
+            !signed-artifacts/SimpleGraphic.dll
 
       - name: Upload to release
         if: ${{ github.event_name == 'release' }}
