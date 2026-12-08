@@ -74,6 +74,7 @@ jobs:
           } else { Write-Host "DLL not found" }
 
       - name: Archive DLL
+        id: upload-unsigned-sg
         uses: actions/upload-artifact@v7
         with:
           name: SimpleGraphic-${{ matrix.triplet }}.dll
@@ -86,6 +87,7 @@ jobs:
           path: "${{ github.workspace }}/build/Release/SimpleGraphic.pdb"
 
       - name: Archive dependency DLLs
+        id: upload-unsigned-depends
         uses: actions/upload-artifact@v7
         with:
           name: SimpleGraphic-${{ matrix.triplet }}-deps.dll
@@ -102,10 +104,52 @@ jobs:
             ${{ github.workspace }}/build/Release/lzip.pdb
             ${{ github.workspace }}/build/Release/lcurl.pdb
 
+      - name: submit signing request for SimpleGraphic.dll
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: '${{ secrets.SIGNPATH_API_TOKEN_WIRES }}'
+          organization-id: '${{ vars.SIGNPATH_ORG_ID }}'
+          project-slug: '${{ vars.SIGNPATH_PROJECT_SLUG }}'
+          signing-policy-slug: '${{ vars.SIGNPATH_SIGNING_POLICY }}'
+          github-artifact-id: '${{ steps.upload-unsigned-sg.outputs.artifact-id }}'
+          wait-for-completion: true
+          output-artifact-directory: 'signed-artifacts'
+          parameters: |
+            version: ${{ github.event.release.tag_name || github.sha }}
+
+      - name: Archive DLL
+        id: upload-signed-artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: SimpleGraphic-${{ matrix.triplet }}.dll
+          path: "signed-artifacts/SimpleGraphic.dll"
+
+      - name: submit signing request for dependency DLLs
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: '${{ secrets.SIGNPATH_API_TOKEN_WIRES }}'
+          organization-id: '${{ vars.SIGNPATH_ORG_ID }}'
+          project-slug: '${{ vars.SIGNPATH_PROJECT_SLUG }}'
+          signing-policy-slug: '${{ vars.SIGNPATH_SIGNING_POLICY }}'
+          github-artifact-id: '${{ steps.upload-unsigned-depends.outputs.artifact-id }}'
+          wait-for-completion: true
+          output-artifact-directory: 'signed-artifacts'
+          parameters: |
+            version: ${{ github.event.release.tag_name || github.sha }}
+
+      - name: Archive dependency DLLs
+        id: upload-signed-depends
+        uses: actions/upload-artifact@v7
+        with:
+          name: SimpleGraphic-${{ matrix.triplet }}-deps.dll
+          path: |
+            "signed-artifacts/*.dll"
+            !"signed-artifacts/SimpleGraphic.dll"
+
       - name: Upload to release
         if: ${{ github.event_name == 'release' }}
         run: |
-          cd ${{ env.INST_DIR }}
+          cd signed-artifacts
           tar -cvf SimpleGraphicDLLs-${{ matrix.triplet }}.tar *.dll
           gh release upload ${{ github.event.release.tag_name }} SimpleGraphicDLLs-${{ matrix.triplet }}.tar
 
