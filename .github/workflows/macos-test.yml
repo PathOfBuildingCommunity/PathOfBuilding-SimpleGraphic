@@ -1,0 +1,64 @@
+name: Build macOS (test)
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build_macos:
+    runs-on: macos-15
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/vcpkg-cache
+      VCPKG_BINARY_SOURCES: 'clear;files,${{ github.workspace }}/vcpkg-cache,readwrite'
+      INST_DIR: ${{ github.workspace }}/install-prefix
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: "recursive"
+
+      - name: Install build tools
+        run: brew install ninja autoconf automake libtool nasm || true
+
+      - name: Prepare cache directory
+        run: mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+
+      - name: Cache vcpkg dependencies
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: vcpkg-macos-arm64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/**', 'vcpkg-ports/**') }}-${{ github.run_id }}
+          restore-keys: |
+            vcpkg-macos-arm64-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'triplets/**', 'vcpkg-ports/**') }}-
+            vcpkg-macos-arm64-
+
+      - name: Bootstrap vcpkg
+        run: ./vcpkg/bootstrap-vcpkg.sh -disableMetrics
+
+      - name: Configure
+        run: >
+          cmake -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_OSX_ARCHITECTURES=arm64
+          -DVCPKG_TARGET_TRIPLET=arm64-osx
+          -DCMAKE_INSTALL_PREFIX="$INST_DIR"
+
+      - name: Build and install
+        run: cmake --build build --target install
+
+      - name: List install output
+        run: ls -la "$INST_DIR" && file "$INST_DIR"/* | head -40 && otool -L "$INST_DIR/pob" "$INST_DIR/libSimpleGraphic.dylib" || true
+
+      - name: Pack install output
+        run: tar -C "$INST_DIR" -czf SimpleGraphic-arm64-osx.tar.gz .
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: SimpleGraphic-arm64-osx
+          path: SimpleGraphic-arm64-osx.tar.gz
+
+      - name: Upload vcpkg logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: vcpkg-logs
+          path: |
+            vcpkg/buildtrees/**/*.log
+            build/vcpkg-manifest-install.log
